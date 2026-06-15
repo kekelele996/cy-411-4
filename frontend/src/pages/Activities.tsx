@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, DatePicker, Form, Input, InputNumber, Modal, Pagination, Select, Space, Typography, message } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, WarningOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ActivityCard } from '../components/common/ActivityCard';
 import { EmptyState } from '../components/common/EmptyState';
 import { ActivityCategory, ACTIVITY_CATEGORY_LABELS } from '../constants/activity';
+import { GoalWarningLevel } from '../constants/goal';
+import { Messages } from '../constants/messages';
 import { useActivityStore } from '../stores/activityStore';
+import { useGoalStore } from '../stores/goalStore';
 import { useAuth } from '../hooks/useAuth';
 import { usePagination } from '../hooks/usePagination';
-import { Messages } from '../constants/messages';
+import { GoalWarning } from '../types/entities';
 
 export function Activities() {
   const [open, setOpen] = useState(false);
@@ -16,6 +19,7 @@ export function Activities() {
   const rows = useActivityStore((state) => state.rows);
   const load = useActivityStore((state) => state.load);
   const add = useActivityStore((state) => state.add);
+  const loadGoals = useGoalStore((state) => state.load);
   const { token } = useAuth();
   const filtered = useMemo(() => (category ? rows.filter((row) => row.category === category) : rows), [rows, category]);
   const pagination = usePagination(filtered, 5);
@@ -24,6 +28,34 @@ export function Activities() {
     if (!token) return;
     void load();
   }, [load, token]);
+
+  const showWarningMessages = (warnings: GoalWarning[]) => {
+    if (!warnings || warnings.length === 0) return;
+
+    warnings.forEach((warning) => {
+      if (warning.warningLevel === GoalWarningLevel.OVERDRAW) {
+        message.error({
+          content: (
+            <Space>
+              <ExclamationCircleOutlined />
+              <span>「{warning.goalTitle}」{Messages.FRONTEND_GOAL_WARNING_OVERDRAW}（{warning.progress}%）</span>
+            </Space>
+          ),
+          duration: 5
+        });
+      } else if (warning.warningLevel === GoalWarningLevel.WARNING) {
+        message.warning({
+          content: (
+            <Space>
+              <WarningOutlined />
+              <span>「{warning.goalTitle}」{Messages.FRONTEND_GOAL_WARNING_NEAR_LIMIT}（{warning.progress}%）</span>
+            </Space>
+          ),
+          duration: 4
+        });
+      }
+    });
+  };
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -51,8 +83,12 @@ export function Activities() {
           layout="vertical"
           initialValues={{ category: ActivityCategory.TRANSPORT, subType: 'metro', unit: 'km', recordDate: dayjs() }}
           onFinish={async (values) => {
-            await add({ ...values, recordDate: values.recordDate.format('YYYY-MM-DD') });
+            const warnings = await add({ ...values, recordDate: values.recordDate.format('YYYY-MM-DD') });
             message.success(Messages.FRONTEND_ACTIVITY_SAVED);
+            if (warnings && warnings.length > 0) {
+              showWarningMessages(warnings);
+            }
+            void loadGoals();
             setOpen(false);
           }}
         >

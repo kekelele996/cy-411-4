@@ -4,13 +4,17 @@ import { ActivityCategory } from '../constants/activity';
 import { ErrorCodes } from '../constants/errorCodes';
 import { RequireAuth } from '../middlewares/auth';
 import { ActivityInput, ActivityService } from '../services/activityService';
+import { GoalService } from '../services/goalService';
 import { AppError } from '../utils/AppError';
 import { logTemplate } from '../utils/logger';
 
 @Controller('activities')
 @UseGuards(RequireAuth)
 export class ActivityController {
-  constructor(private readonly activityService: ActivityService) {}
+  constructor(
+    private readonly activityService: ActivityService,
+    private readonly goalService: GoalService
+  ) {}
 
   @Get()
   list(@Req() request: Request, @Query('category') category?: ActivityCategory, @Query('start') start?: string, @Query('end') end?: string) {
@@ -22,7 +26,12 @@ export class ActivityController {
     request.auditEntity = 'Activity';
     request.auditAction = 'Activity create';
     try {
-      return await this.activityService.create(request.user!.id, body);
+      const result = await this.activityService.create(request.user!.id, body);
+      const warnings = await this.goalService.checkWarningsForDate(
+        request.user!.id,
+        body.recordDate
+      );
+      return { ...result, goalWarnings: warnings };
     } catch (error: any) {
       logTemplate('error', 'ACTIVITY_CREATE_FAILED', { id: 0, field: 'Activity.category', reason: error.message });
       throw new AppError(error.code || ErrorCodes.VALIDATION_FAILED, `Activity[id=0] controller create failed: category ${error.message}`, error.status || HttpStatus.BAD_REQUEST);
@@ -35,7 +44,13 @@ export class ActivityController {
     request.auditEntityId = Number(id);
     request.auditAction = 'Activity update';
     try {
-      return await this.activityService.update(request.user!.id, Number(id), body);
+      const result = await this.activityService.update(request.user!.id, Number(id), body);
+      const recordDate = body.recordDate || result.activity.recordDate;
+      const warnings = await this.goalService.checkWarningsForDate(
+        request.user!.id,
+        recordDate
+      );
+      return { ...result, goalWarnings: warnings };
     } catch (error: any) {
       logTemplate('error', 'ACTIVITY_UPDATE_FAILED', { id, field: 'Activity.id', reason: error.message });
       throw new AppError(error.code || ErrorCodes.DATABASE_FAILED, `Activity[id=${id}] controller update failed: id ${error.message}`, error.status || HttpStatus.BAD_REQUEST);

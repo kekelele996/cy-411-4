@@ -9,5 +9,7 @@ export const Messages = {
   GOAL_UPDATED: 'Goal status updated',
   FACTOR_CREATED: 'Carbon factor stored for region matching',
   AUDIT_LOGGED: 'Audit log captured',
-  BACKEND_SHARED: 'Shared backend/frontend copy used by coupled message constants'
+  BACKEND_SHARED: 'Shared backend/frontend copy used by coupled message constants',
+  GOAL_WARNING_NEAR_LIMIT: 'Goal near carbon limit',
+  GOAL_WARNING_OVERDRAW: 'Goal carbon limit exceeded'
 } as const;

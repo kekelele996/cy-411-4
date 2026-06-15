@@ -1,9 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import dayjs from 'dayjs';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { ErrorCodes } from '../constants/errorCodes';
-import { GoalStatus } from '../constants/goal';
+import { GOAL_OVERDRAW_THRESHOLD, GOAL_WARNING_THRESHOLD, GoalStatus, GoalWarningLevel } from '../constants/goal';
 import { Messages } from '../constants/messages';
 import { Goal } from '../models/goal';
 import { AppError } from '../utils/AppError';
@@ -17,6 +17,16 @@ export interface GoalInput {
   startDate: string;
   endDate: string;
   status: GoalStatus;
+}
+
+export interface GoalWarning {
+  goalId: number;
+  goalTitle: string;
+  warningLevel: GoalWarningLevel;
+  progress: number;
+  currentValue: number;
+  targetValue: number;
+  message: string;
 }
 
 @Injectable()
@@ -70,13 +80,69 @@ export class GoalService {
     return { message: Messages.GOAL_UPDATED, goal: await this.attachProgress(userId, saved) };
   }
 
+  async checkWarningsForDate(userId: number, recordDate: string): Promise<GoalWarning[]> {
+    logTemplate('info', 'GOAL_CHECK_WARNINGS', { userId, recordDate });
+    const goals = await this.goalRepo.find({
+      where: {
+        userId,
+        status: GoalStatus.ACTIVE,
+        startDate: LessThanOrEqual(recordDate),
+        endDate: MoreThanOrEqual(recordDate)
+      }
+    });
+
+    const warnings: GoalWarning[] = [];
+    for (const goal of goals) {
+      const summary = await this.activityService.summarize(userId, goal.startDate, goal.endDate);
+      const currentValue = summary.total;
+      const targetValue = Number(goal.targetValue);
+      const progress = targetValue === 0 ? 0 : Number(((currentValue / targetValue) * 100).toFixed(1));
+
+      let warningLevel = GoalWarningLevel.NORMAL;
+      let message = '';
+
+      if (progress >= GOAL_OVERDRAW_THRESHOLD) {
+        warningLevel = GoalWarningLevel.OVERDRAW;
+        message = Messages.GOAL_WARNING_OVERDRAW;
+      } else if (progress >= GOAL_WARNING_THRESHOLD) {
+        warningLevel = GoalWarningLevel.WARNING;
+        message = Messages.GOAL_WARNING_NEAR_LIMIT;
+      }
+
+      if (warningLevel !== GoalWarningLevel.NORMAL) {
+        warnings.push({
+          goalId: goal.id,
+          goalTitle: goal.title,
+          warningLevel,
+          progress: Math.min(100, progress),
+          currentValue: Number(currentValue.toFixed(2)),
+          targetValue,
+          message
+        });
+      }
+    }
+
+    logTemplate('info', 'GOAL_WARNINGS_CHECKED', { userId, count: warnings.length });
+    return warnings;
+  }
+
   private async attachProgress(userId: number, goal: Goal) {
     const summary = await this.activityService.summarize(userId, goal.startDate, goal.endDate);
     const currentValue = summary.total;
     const targetValue = Number(goal.targetValue);
     const progress = targetValue === 0 ? 0 : Math.min(100, Number(((currentValue / targetValue) * 100).toFixed(1)));
+    const warningLevel = this.getWarningLevel(progress);
     logTemplate('info', 'GOAL_PROGRESS_CALCULATED', { id: goal.id, currentValue, targetValue });
-    return { ...goal, currentValue, progress };
+    return { ...goal, currentValue, progress, warningLevel };
+  }
+
+  private getWarningLevel(progress: number): GoalWarningLevel {
+    if (progress >= GOAL_OVERDRAW_THRESHOLD) {
+      return GoalWarningLevel.OVERDRAW;
+    } else if (progress >= GOAL_WARNING_THRESHOLD) {
+      return GoalWarningLevel.WARNING;
+    }
+    return GoalWarningLevel.NORMAL;
   }
 }
 

@@ -19,3 +19,18 @@ export const GOAL_STATUS_COLORS: Record<GoalStatus, string> = {
   [GoalStatus.EXPIRED]: 'error'
 };
 
+export const GOAL_WARNING_THRESHOLD = 90;
+export const GOAL_OVERDRAW_THRESHOLD = 100;
+
+export enum GoalWarningLevel {
+  NORMAL = 'normal',
+  WARNING = 'warning',
+  OVERDRAW = 'overdraw'
+}
+
+export const GOAL_WARNING_LABELS: Record<GoalWarningLevel, string> = {
+  [GoalWarningLevel.NORMAL]: '正常',
+  [GoalWarningLevel.WARNING]: '接近上限',
+  [GoalWarningLevel.OVERDRAW]: '已超支'
+};
+

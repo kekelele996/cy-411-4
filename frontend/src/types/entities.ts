@@ -1,5 +1,5 @@
 import { ActivityCategory } from '../constants/activity';
-import { GoalStatus } from '../constants/goal';
+import { GoalStatus, GoalWarningLevel } from '../constants/goal';
 
 export interface User {
   id: number;
@@ -46,6 +46,17 @@ export interface Goal {
   status: GoalStatus;
   currentValue?: number;
   progress?: number;
+  warningLevel?: GoalWarningLevel;
+}
+
+export interface GoalWarning {
+  goalId: number;
+  goalTitle: string;
+  warningLevel: GoalWarningLevel;
+  progress: number;
+  currentValue: number;
+  targetValue: number;
+  message: string;
 }
 
 export interface AuditLog {

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createActivity, fetchActivities, fetchActivitySummary, ActivityPayload } from '../api/activity';
+import { createActivity, fetchActivities, fetchActivitySummary, ActivityPayload, ActivityResponse } from '../api/activity';
 import { ActivityCategory } from '../constants/activity';
-import { Activity } from '../types/entities';
+import { Activity, GoalWarning } from '../types/entities';
 
 interface ActivityStore {
   rows: Activity[];
@@ -10,7 +10,7 @@ interface ActivityStore {
   loading: boolean;
   load: (filters?: { category?: ActivityCategory; start?: string; end?: string }) => Promise<void>;
   loadSummary: (range: { start: string; end: string }) => Promise<void>;
-  add: (payload: ActivityPayload) => Promise<void>;
+  add: (payload: ActivityPayload) => Promise<GoalWarning[] | undefined>;
 }
 
 export const useActivityStore = create<ActivityStore>((set, get) => ({
@@ -28,8 +28,9 @@ export const useActivityStore = create<ActivityStore>((set, get) => ({
     set({ total: summary.total, byCategory: summary.byCategory, rows: summary.rows });
   },
   async add(payload) {
-    await createActivity(payload);
+    const result: ActivityResponse = await createActivity(payload);
     await get().load();
+    return result.goalWarnings;
   }
 }));
 

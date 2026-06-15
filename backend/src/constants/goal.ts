@@ -17,3 +17,12 @@ export const GOAL_STATUS_ERROR_FIELDS = {
   TARGET_VALUE: 'Goal.target_value'
 };
 
+export const GOAL_WARNING_THRESHOLD = 90;
+export const GOAL_OVERDRAW_THRESHOLD = 100;
+
+export enum GoalWarningLevel {
+  NORMAL = 'normal',
+  WARNING = 'warning',
+  OVERDRAW = 'overdraw'
+}
+

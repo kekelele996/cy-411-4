@@ -1,5 +1,5 @@
 import { ActivityCategory } from '../constants/activity';
-import { Activity } from '../types/entities';
+import { Activity, GoalWarning } from '../types/entities';
 import { request } from '../utils/request';
 
 export interface ActivityPayload {
@@ -11,15 +11,21 @@ export interface ActivityPayload {
   note?: string;
 }
 
+export interface ActivityResponse {
+  message: string;
+  activity: Activity;
+  goalWarnings?: GoalWarning[];
+}
+
 export function fetchActivities(params?: { category?: ActivityCategory; start?: string; end?: string }): Promise<Activity[]> {
   return request.get('/activities', { params });
 }
 
-export function createActivity(payload: ActivityPayload): Promise<{ activity: Activity }> {
+export function createActivity(payload: ActivityPayload): Promise<ActivityResponse> {
   return request.post('/activities', payload);
 }
 
-export function updateActivity(id: number, payload: Partial<ActivityPayload>): Promise<{ activity: Activity }> {
+export function updateActivity(id: number, payload: Partial<ActivityPayload>): Promise<ActivityResponse> {
   return request.patch(`/activities/${id}`, payload);
 }
 
